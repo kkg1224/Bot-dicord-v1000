@@ -1,0 +1,245 @@
+// مخطّط قاعدة البيانات — PostgreSQL عبر Prisma
+// كل نموذج مرتبط بالخادم (guildId) لضمان عزل البيانات بين الخوادم.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// لغات الواجهة المدعومة
+enum Locale {
+  ar
+  en
+}
+
+/// أنواع إجراءات الإشراف
+enum ModerationActionType {
+  WARN
+  KICK
+  BAN
+  TEMP_BAN
+  UNBAN
+  TIMEOUT
+  TIMEOUT_REMOVE
+  CLEAR
+}
+
+/// الإجراء المتّخذ عند رصد اجتياح
+enum AntiRaidAction {
+  ALERT_ONLY
+  TIMEOUT
+  KICK
+  BAN
+}
+
+/// الفئة المستهدفة بالرتب التلقائية
+enum AutoRoleTarget {
+  ALL
+  HUMANS
+  BOTS
+}
+
+/// الرتب الوظيفية الخاصة بالبوت
+enum StaffRoleKey {
+  MODERATOR
+  PROTECTION_MANAGER
+  CONFIG_MANAGER
+}
+
+/// الخادم (Guild) — الجذر الذي ترتبط به كل البيانات
+model Guild {
+  id          String    @id
+  name        String
+  iconHash    String?
+  locale      Locale    @default(ar)
+  isActive    Boolean   @default(true)
+  /// تاريخ إخراج البوت من الخادم؛ تُحذف البيانات نهائياً بعد مهلة السماح
+  removedAt   DateTime?
+  /// عدّاد حالات الإشراف لتوليد أرقام حالات متسلسلة لكل خادم
+  caseCounter Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  welcomeSettings     WelcomeSettings?
+  leaveSettings       LeaveSettings?
+  antiRaidSettings    AntiRaidSettings?
+  logSettings         LogSettings?
+  autoRoles           AutoRole[]
+  members             GuildMember[]
+  moderationCases     ModerationCase[]
+  protectionIncidents ProtectionIncident[]
+  staffRoles          StaffRoleMapping[]
+
+  @@index([isActive])
+  @@map("guilds")
+}
+
+/// عضو داخل خادم معيّن
+model GuildMember {
+  id           String    @id @default(cuid())
+  guildId      String
+  userId       String
+  username     String?
+  firstJoinedAt DateTime @default(now())
+  lastJoinedAt DateTime  @default(now())
+  leftAt       DateTime?
+  joinCount    Int       @default(1)
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId, leftAt])
+  @@map("guild_members")
+}
+
+/// إعدادات رسائل الترحيب
+model WelcomeSettings {
+  guildId           String   @id
+  enabled           Boolean  @default(false)
+  channelId         String?
+  messageContent    String   @default("مرحباً {user} في {server}! 🎉")
+  useEmbed          Boolean  @default(true)
+  embedTitle        String   @default("عضو جديد")
+  embedDescription  String   @default("أهلاً بك {user} 👋 أنت العضو رقم {memberCount}.")
+  embedColor        String   @default("#5865F2")
+  cardEnabled       Boolean  @default(false)
+  cardBackgroundUrl String?
+  dmEnabled         Boolean  @default(false)
+  dmMessage         String   @default("أهلاً بك في {server}! نتمنى لك إقامة ممتعة.")
+  updatedAt         DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("welcome_settings")
+}
+
+/// إعدادات رسائل المغادرة
+model LeaveSettings {
+  guildId        String   @id
+  enabled        Boolean  @default(false)
+  channelId      String?
+  messageContent String   @default("غادر {user} الخادم. 👋")
+  useEmbed       Boolean  @default(true)
+  embedColor     String   @default("#ED4245")
+  updatedAt      DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("leave_settings")
+}
+
+/// رتبة تُمنح تلقائياً عند الانضمام
+model AutoRole {
+  id           String         @id @default(cuid())
+  guildId      String
+  roleId       String
+  target       AutoRoleTarget @default(HUMANS)
+  /// التأخير قبل منح الرتبة (يفيد مع أنظمة التحقّق)
+  delaySeconds Int            @default(0)
+  createdAt    DateTime       @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, roleId])
+  @@index([guildId])
+  @@map("auto_roles")
+}
+
+/// إعدادات الحماية من الاجتياح
+model AntiRaidSettings {
+  guildId                   String         @id
+  enabled                   Boolean        @default(false)
+  /// عدد الانضمامات التي تُعدّ اجتياحاً خلال النافذة الزمنية
+  joinThreshold             Int            @default(8)
+  intervalSeconds           Int            @default(10)
+  action                    AntiRaidAction @default(KICK)
+  punishmentDurationMinutes Int            @default(60)
+  /// أقل عمر مسموح للحساب بالأيام (0 = بدون تحقّق)
+  minimumAccountAgeDays     Int            @default(0)
+  alertChannelId            String?
+  /// إغلاق الخادم تلقائياً عند رصد اجتياح
+  lockdownEnabled           Boolean        @default(false)
+  lockdownActive            Boolean        @default(false)
+  lockdownUntil             DateTime?
+  updatedAt                 DateTime       @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("anti_raid_settings")
+}
+
+/// قنوات السجلات وإعداداتها
+model LogSettings {
+  guildId              String   @id
+  moderationChannelId  String?
+  protectionChannelId  String?
+  memberChannelId      String?
+  /// وضع بلا محتوى: تسجيل الأحداث دون الاحتفاظ بنص الرسائل
+  contentFreeMode      Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("log_settings")
+}
+
+/// ربط الرتب الوظيفية برتب حقيقية داخل الخادم
+model StaffRoleMapping {
+  id      String       @id @default(cuid())
+  guildId String
+  key     StaffRoleKey
+  roleId  String
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, key])
+  @@map("staff_role_mappings")
+}
+
+/// حالة إشرافية (تحذير، طرد، حظر...)
+model ModerationCase {
+  id           String               @id @default(cuid())
+  guildId      String
+  /// رقم متسلسل داخل الخادم لسهولة الإشارة إليه
+  caseNumber   Int
+  type         ModerationActionType
+  targetUserId String
+  targetTag    String?
+  moderatorId  String
+  moderatorTag String?
+  reason       String               @default("لم يُذكر سبب")
+  /// موعد انتهاء العقوبة المؤقتة
+  expiresAt    DateTime?
+  /// هل العقوبة سارية حالياً؟
+  active       Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, caseNumber])
+  @@index([guildId, targetUserId])
+  @@index([guildId, type])
+  @@index([active, expiresAt])
+  @@map("moderation_cases")
+}
+
+/// حادثة حماية مسجّلة (اجتياح، حساب حديث...)
+model ProtectionIncident {
+  id           String         @id @default(cuid())
+  guildId      String
+  detectedAt   DateTime       @default(now())
+  memberCount  Int
+  actionTaken  AntiRaidAction
+  /// معرّفات الأعضاء المتأثّرين
+  affectedUserIds String[]
+  notes        String?
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, detectedAt])
+  @@map("protection_incidents")
+}

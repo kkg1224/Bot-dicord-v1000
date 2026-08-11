@@ -1,0 +1,26 @@
+# التبعيات
+node_modules/
+.pnpm-store/
+
+# مخرجات البناء
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# البيئة والأسرار
+.env
+.env.*
+!.env.example
+
+# السجلات
+logs/
+*.log
+npm-debug.log*
+
+# أدوات المحرر ونظام التشغيل
+.DS_Store
+.idea/
+.vscode/
+coverage/

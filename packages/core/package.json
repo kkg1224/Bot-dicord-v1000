@@ -1,0 +1,30 @@
+{
+  "name": "@nexus/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@nexus/config": "workspace:*",
+    "ioredis": "5.4.2",
+    "pino": "9.5.0"
+  },
+  "devDependencies": {
+    "typescript": "5.7.2"
+  }
+}
