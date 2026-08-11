@@ -1,5 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { isStaffRoleKey, STAFF_ROLE_LABELS_AR, ValidationError } from '@nexus/core';
+import type { StaffRoleKey } from '@nexus/core';
 import type { CommandContext, SlashCommand } from '../../../core/command.js';
 import { buildInfoEmbed, buildStatusEmbed } from '../../../core/embeds.js';
 
@@ -7,6 +8,7 @@ const ROLE_CHOICES = [
   { name: 'مشرف', value: 'MODERATOR' },
   { name: 'مسؤول الحماية', value: 'PROTECTION_MANAGER' },
   { name: 'مسؤول الإعدادات', value: 'CONFIG_MANAGER' },
+  { name: 'موظّف الدعم', value: 'SUPPORT_AGENT' },
 ] as const;
 
 const builder = new SlashCommandBuilder()
@@ -44,7 +46,7 @@ const builder = new SlashCommandBuilder()
   );
 
 /** التحقق من مفتاح الرتبة الوظيفية القادم من التفاعل. */
-function parseStaffRoleKey(value: string): 'MODERATOR' | 'PROTECTION_MANAGER' | 'CONFIG_MANAGER' {
+function parseStaffRoleKey(value: string): StaffRoleKey {
   if (!isStaffRoleKey(value)) {
     throw new ValidationError('مفتاح رتبة وظيفية غير معروف', {
       userMessage: 'الرتبة الوظيفية المطلوبة غير معروفة.',

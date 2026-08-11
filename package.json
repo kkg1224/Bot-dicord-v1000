@@ -23,6 +23,12 @@
     "db:deploy": "pnpm --filter \"@nexus/database\" db:deploy",
     "commands:deploy": "pnpm --filter \"@nexus/bot\" commands:deploy"
   },
+  "pnpm": {
+    "overrides": {
+      "@discordjs/builders": "1.9.0",
+      "discord-api-types": "0.37.100"
+    }
+  },
   "devDependencies": {
     "@eslint/js": "9.17.0",
     "@types/node": "20.17.10",

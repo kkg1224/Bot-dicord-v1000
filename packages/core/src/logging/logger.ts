@@ -10,6 +10,11 @@ export interface LoggerOptions {
   readonly level: LogLevel;
   /** تفعيل الإخراج المنسّق للقراءة البشرية في بيئة التطوير. */
   readonly prettyPrint: boolean;
+  /**
+   * السماح بنواقل pino العاملة في خيط منفصل.
+   * تُعطَّل داخل Next.js لأن حزم الخادم المجمّعة لا تستطيع تحميل ملف العامل.
+   */
+  readonly allowWorkerTransport?: boolean;
 }
 
 /** الحقول التي تُخفى تلقائياً من السجلات حمايةً للأسرار. */
@@ -28,8 +33,17 @@ const REDACTED_PATHS: readonly string[] = [
   '*.refreshToken',
 ];
 
+/** التحقق من إمكانية تشغيل ناقل pino في خيط عامل داخل بيئة التشغيل الحالية. */
+function canUseWorkerTransport(options: LoggerOptions): boolean {
+  if (options.allowWorkerTransport === false) {
+    return false;
+  }
+  return process.env['NEXT_RUNTIME'] === undefined;
+}
+
 /** إنشاء سجلّ مركزي موحّد الشكل. */
 export function createLogger(options: LoggerOptions): Logger {
+  const useTransport = options.prettyPrint && canUseWorkerTransport(options);
   return pino({
     name: options.serviceName,
     level: options.level,
@@ -38,7 +52,7 @@ export function createLogger(options: LoggerOptions): Logger {
       level: (label) => ({ level: label }),
     },
     timestamp: pino.stdTimeFunctions.isoTime,
-    ...(options.prettyPrint
+    ...(useTransport
       ? {
           transport: {
             target: 'pino/file',

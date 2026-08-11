@@ -12,12 +12,17 @@ export default async function GuildOverviewPage({
   const { guild } = await requireManagedGuild(guildId);
   const { repositories } = getServices();
 
-  const [welcome, antiRaid, autoRoles, statistics] = await Promise.all([
-    repositories.welcome.getWelcomeSettings(guildId),
-    repositories.antiRaid.getSettings(guildId),
-    repositories.autoRoles.list(guildId),
-    repositories.moderation.getStatistics(guildId),
-  ]);
+  const [welcome, antiRaid, autoRoles, statistics, levels, rankedCount, tickets, verification] =
+    await Promise.all([
+      repositories.welcome.getWelcomeSettings(guildId),
+      repositories.antiRaid.getSettings(guildId),
+      repositories.autoRoles.list(guildId),
+      repositories.moderation.getStatistics(guildId),
+      repositories.levels.getSettings(guildId),
+      repositories.levels.countRanked(guildId),
+      repositories.tickets.getStatistics(guildId),
+      repositories.verification.countVerified(guildId),
+    ]);
 
   const cards: readonly (readonly [string, string])[] = [
     ['رسائل الترحيب', welcome.enabled ? 'مفعّلة' : 'معطّلة'],
@@ -26,6 +31,9 @@ export default async function GuildOverviewPage({
     ['حالات الإشراف', `${statistics.total} حالة`],
     ['التحذيرات', `${statistics.warnings}`],
     ['الحظر', `${statistics.bans}`],
+    ['نظام المستويات', levels.enabled ? `مفعّل — ${rankedCount} عضو` : 'معطّل'],
+    ['التذاكر المفتوحة', `${tickets.open + tickets.claimed}`],
+    ['الأعضاء المتحقّقون', `${verification}`],
   ];
 
   return (

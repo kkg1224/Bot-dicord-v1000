@@ -13,6 +13,9 @@ const COMMAND_GROUPS: readonly (readonly [string, readonly string[]])[] = [
   ['الرتب التلقائية', ['/autorole']],
   ['الحماية', ['/antiraid']],
   ['الإشراف', ['/warn', '/kick', '/ban', '/unban', '/timeout', '/untimeout', '/clear', '/case']],
+  ['المستويات', ['/rank', '/leaderboard', '/levels']],
+  ['التذاكر', ['/ticket']],
+  ['التحقّق', ['/verification']],
   ['السجلات', ['/logs', '/staffrole']],
 ];
 

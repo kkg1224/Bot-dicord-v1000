@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { toError } from '@nexus/core';
 import { getServices } from './services';
@@ -29,6 +30,8 @@ export async function runAction<TSchema extends z.ZodTypeAny>(
     await handler(parsed.data);
     return { status: 'success', message: successMessage };
   } catch (error) {
+    // أخطاء التحكّم في Next.js (إعادة التوجيه و404) ليست أعطالاً؛ يجب تمريرها كما هي.
+    unstable_rethrow(error);
     getServices().logger.error({ message: toError(error).message }, 'فشل تنفيذ إجراء لوحة التحكم');
     return { status: 'error', message: 'تعذّر حفظ التغييرات، حاول مرة أخرى.' };
   }
@@ -57,4 +60,19 @@ export const formField = {
         `${label}: معرّف ديسكورد غير صالح`,
       )
       .transform((value) => (value.length === 0 ? null : value)),
+  /** قائمة معرّفات ديسكورد مفصولة بفواصل. */
+  snowflakeList: (label: string, maxItems: number) =>
+    z
+      .string()
+      .transform((value) =>
+        value
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0),
+      )
+      .refine((values) => values.length <= maxItems, `${label}: الحد الأقصى ${maxItems} معرّفاً`)
+      .refine(
+        (values) => values.every((value) => /^\d{17,20}$/u.test(value)),
+        `${label}: أحد المعرّفات غير صالح`,
+      ),
 } as const;

@@ -1,5 +1,26 @@
+import { existsSync } from 'node:fs';
+import { dirname, join, parse } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
+
+/**
+ * البحث عن أقرب ملف `.env` انطلاقاً من مجلد العملية وصعوداً حتى جذر القرص،
+ * كي يعمل التطبيق سواء شُغِّل من جذر المستودع أو من داخل مجلد تطبيق فرعي.
+ */
+function findNearestEnvFile(startDirectory: string): string | undefined {
+  const rootDirectory = parse(startDirectory).root;
+  let currentDirectory = startDirectory;
+  for (;;) {
+    const candidate = join(currentDirectory, '.env');
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+    if (currentDirectory === rootDirectory) {
+      return undefined;
+    }
+    currentDirectory = dirname(currentDirectory);
+  }
+}
 
 /**
  * تحميل ملف البيئة `.env` مرّة واحدة فقط عند أول استدعاء.
@@ -10,7 +31,8 @@ function ensureDotenvLoaded(envFilePath?: string): void {
   if (dotenvLoaded) {
     return;
   }
-  loadDotenv(envFilePath === undefined ? {} : { path: envFilePath });
+  const resolvedPath = envFilePath ?? findNearestEnvFile(process.cwd());
+  loadDotenv(resolvedPath === undefined ? {} : { path: resolvedPath });
   dotenvLoaded = true;
 }
 

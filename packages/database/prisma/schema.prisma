@@ -48,6 +48,28 @@ enum StaffRoleKey {
   MODERATOR
   PROTECTION_MANAGER
   CONFIG_MANAGER
+  SUPPORT_AGENT
+}
+
+/// وجهة إعلان ارتقاء المستوى
+enum LevelAnnouncementMode {
+  DISABLED
+  CURRENT_CHANNEL
+  DEDICATED_CHANNEL
+  DIRECT_MESSAGE
+}
+
+/// حالة التذكرة
+enum TicketStatus {
+  OPEN
+  CLAIMED
+  CLOSED
+}
+
+/// طريقة التحقّق من الأعضاء
+enum VerificationMethod {
+  BUTTON
+  CAPTCHA
 }
 
 /// الخادم (Guild) — الجذر الذي ترتبط به كل البيانات
@@ -61,18 +83,27 @@ model Guild {
   removedAt   DateTime?
   /// عدّاد حالات الإشراف لتوليد أرقام حالات متسلسلة لكل خادم
   caseCounter Int       @default(0)
+  /// عدّاد التذاكر لتوليد أرقام تذاكر متسلسلة لكل خادم
+  ticketCounter Int     @default(0)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  welcomeSettings     WelcomeSettings?
-  leaveSettings       LeaveSettings?
-  antiRaidSettings    AntiRaidSettings?
-  logSettings         LogSettings?
-  autoRoles           AutoRole[]
-  members             GuildMember[]
-  moderationCases     ModerationCase[]
-  protectionIncidents ProtectionIncident[]
-  staffRoles          StaffRoleMapping[]
+  welcomeSettings      WelcomeSettings?
+  leaveSettings        LeaveSettings?
+  antiRaidSettings     AntiRaidSettings?
+  logSettings          LogSettings?
+  levelSettings        LevelSettings?
+  ticketSettings       TicketSettings?
+  verificationSettings VerificationSettings?
+  autoRoles            AutoRole[]
+  members              GuildMember[]
+  moderationCases      ModerationCase[]
+  protectionIncidents  ProtectionIncident[]
+  staffRoles           StaffRoleMapping[]
+  memberLevels         MemberLevel[]
+  levelRewards         LevelReward[]
+  tickets              Ticket[]
+  verifications        VerificationRecord[]
 
   @@index([isActive])
   @@map("guilds")
@@ -178,6 +209,16 @@ model LogSettings {
   moderationChannelId  String?
   protectionChannelId  String?
   memberChannelId      String?
+  /// قناة سجل الرسائل (حذف/تعديل)
+  messageChannelId     String?
+  /// قناة سجل تغييرات الخادم (قنوات ورتب)
+  serverChannelId      String?
+  /// قناة سجل النشاط الصوتي
+  voiceChannelId       String?
+  logMessageEvents     Boolean  @default(true)
+  logMemberEvents      Boolean  @default(true)
+  logServerEvents      Boolean  @default(true)
+  logVoiceEvents       Boolean  @default(false)
   /// وضع بلا محتوى: تسجيل الأحداث دون الاحتفاظ بنص الرسائل
   contentFreeMode      Boolean  @default(false)
   updatedAt            DateTime @updatedAt
@@ -242,4 +283,151 @@ model ProtectionIncident {
 
   @@index([guildId, detectedAt])
   @@map("protection_incidents")
+}
+
+/// إعدادات نظام المستويات
+model LevelSettings {
+  guildId              String                @id
+  enabled              Boolean               @default(false)
+  /// أقل وأعلى نقاط تُمنح للرسالة الواحدة
+  minXpPerMessage      Int                   @default(15)
+  maxXpPerMessage      Int                   @default(25)
+  /// فترة الانتظار بين رسالتين مكسبتين للنقاط
+  messageCooldownSeconds Int                 @default(60)
+  /// نقاط النشاط الصوتي لكل دقيقة (0 = معطّل)
+  voiceXpPerMinute     Int                   @default(0)
+  /// معامل مضاعفة عام بالمئة (100 = بلا مضاعفة)
+  multiplierPercent    Int                   @default(100)
+  announcementMode     LevelAnnouncementMode @default(CURRENT_CHANNEL)
+  announcementChannelId String?
+  announcementTemplate String                @default("🎉 مبروك {user}! وصلت إلى المستوى {level}.")
+  /// الاحتفاظ بمكافآت المستويات السابقة عند الارتقاء
+  stackRewards         Boolean               @default(true)
+  /// قنوات ورتب لا تُحتسب فيها النقاط
+  ignoredChannelIds    String[]
+  ignoredRoleIds       String[]
+  updatedAt            DateTime              @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("level_settings")
+}
+
+/// رصيد نقاط الخبرة لعضو داخل خادم
+model MemberLevel {
+  id             String   @id @default(cuid())
+  guildId        String
+  userId         String
+  xp             Int      @default(0)
+  level          Int      @default(0)
+  messageCount   Int      @default(0)
+  voiceMinutes   Int      @default(0)
+  lastAwardedAt  DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId, xp(sort: Desc)])
+  @@map("member_levels")
+}
+
+/// رتبة تُمنح عند بلوغ مستوى معيّن
+model LevelReward {
+  id      String @id @default(cuid())
+  guildId String
+  level   Int
+  roleId  String
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, level])
+  @@index([guildId])
+  @@map("level_rewards")
+}
+
+/// إعدادات نظام التذاكر
+model TicketSettings {
+  guildId            String   @id
+  enabled            Boolean  @default(false)
+  /// تصنيف القنوات الذي تُنشأ تحته التذاكر
+  categoryId         String?
+  /// رتبة فريق الدعم التي ترى التذاكر
+  supportRoleId      String?
+  /// قناة حفظ النسخ النصية بعد الإغلاق
+  transcriptChannelId String?
+  /// أقصى عدد تذاكر مفتوحة للعضو الواحد
+  maxOpenPerUser     Int      @default(1)
+  panelTitle         String   @default("مركز الدعم")
+  panelDescription   String   @default("اضغط الزر بالأسفل لفتح تذكرة دعم خاصة بك.")
+  panelButtonLabel   String   @default("فتح تذكرة")
+  welcomeMessage     String   @default("أهلاً {user}، اشرح مشكلتك وسيردّ عليك فريق الدعم قريباً.")
+  updatedAt          DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_settings")
+}
+
+/// تذكرة دعم واحدة
+model Ticket {
+  id           String       @id @default(cuid())
+  guildId      String
+  /// رقم متسلسل داخل الخادم
+  number       Int
+  channelId    String
+  ownerId      String
+  ownerTag     String?
+  subject      String       @default("بلا عنوان")
+  status       TicketStatus @default(OPEN)
+  claimedById  String?
+  closedById   String?
+  closedAt     DateTime?
+  closeReason  String?
+  createdAt    DateTime     @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, number])
+  @@unique([channelId])
+  @@index([guildId, ownerId, status])
+  @@index([guildId, status])
+  @@map("tickets")
+}
+
+/// إعدادات نظام التحقّق
+model VerificationSettings {
+  guildId          String             @id
+  enabled          Boolean            @default(false)
+  method           VerificationMethod @default(BUTTON)
+  /// الرتبة التي تُمنح بعد نجاح التحقّق
+  verifiedRoleId   String?
+  /// رتبة تُسحب بعد نجاح التحقّق (اختيارية)
+  unverifiedRoleId String?
+  channelId        String?
+  panelTitle       String             @default("التحقّق من العضوية")
+  panelDescription String             @default("اضغط الزر بالأسفل لإثبات أنك عضو حقيقي والوصول إلى بقية القنوات.")
+  /// مهلة التحقّق بالدقائق (0 = بلا مهلة)
+  timeoutMinutes   Int                @default(0)
+  /// طرد العضو عند انتهاء المهلة دون تحقّق
+  kickOnTimeout    Boolean            @default(false)
+  updatedAt        DateTime           @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("verification_settings")
+}
+
+/// سجل نجاح تحقّق عضو
+model VerificationRecord {
+  id         String   @id @default(cuid())
+  guildId    String
+  userId     String
+  verifiedAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId, verifiedAt])
+  @@map("verification_records")
 }
