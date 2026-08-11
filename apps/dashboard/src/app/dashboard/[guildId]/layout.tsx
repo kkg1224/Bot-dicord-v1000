@@ -8,6 +8,9 @@ const NAVIGATION: readonly (readonly [string, string])[] = [
   ['/autorole', 'الرتب التلقائية'],
   ['/protection', 'الحماية'],
   ['/moderation', 'الإشراف'],
+  ['/leveling', 'المستويات'],
+  ['/tickets', 'التذاكر'],
+  ['/verification', 'التحقّق'],
   ['/logs', 'السجلات'],
 ];
 

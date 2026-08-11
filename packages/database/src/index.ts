@@ -3,9 +3,12 @@ import {
   AntiRaidRepository,
   AutoRoleRepository,
   GuildRepository,
+  LevelRepository,
   MemberRepository,
   ModerationRepository,
   SettingsRepository,
+  TicketRepository,
+  VerificationRepository,
   WelcomeRepository,
 } from './repositories/index.js';
 
@@ -20,14 +23,24 @@ export type {
   Guild,
   GuildMember,
   LeaveSettings,
+  LevelAnnouncementMode,
+  LevelReward,
+  LevelSettings,
   Locale,
   LogSettings,
+  MemberLevel,
   ModerationActionType,
   ModerationCase,
   PrismaClient,
   ProtectionIncident,
   StaffRoleKey,
   StaffRoleMapping,
+  Ticket,
+  TicketSettings,
+  TicketStatus,
+  VerificationMethod,
+  VerificationRecord,
+  VerificationSettings,
   WelcomeSettings,
 } from '@prisma/client';
 
@@ -40,6 +53,9 @@ export interface RepositoryBundle {
   readonly antiRaid: AntiRaidRepository;
   readonly moderation: ModerationRepository;
   readonly settings: SettingsRepository;
+  readonly levels: LevelRepository;
+  readonly tickets: TicketRepository;
+  readonly verification: VerificationRepository;
 }
 
 /** إنشاء كل المستودعات فوق نسخة واحدة من عميل Prisma. */
@@ -52,5 +68,8 @@ export function createRepositories(prisma: PrismaClient): RepositoryBundle {
     antiRaid: new AntiRaidRepository(prisma),
     moderation: new ModerationRepository(prisma),
     settings: new SettingsRepository(prisma),
+    levels: new LevelRepository(prisma),
+    tickets: new TicketRepository(prisma),
+    verification: new VerificationRepository(prisma),
   };
 }

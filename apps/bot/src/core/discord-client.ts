@@ -11,8 +11,11 @@ export function createDiscordClient(): Client {
       GatewayIntentBits.GuildMembers,
       GatewayIntentBits.GuildModeration,
       GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildVoiceStates,
+      // نيّة محتوى الرسائل مطلوبة لسجلّ التعديل/الحذف ولفلاتر المحتوى
+      GatewayIntentBits.MessageContent,
     ],
-    partials: [Partials.GuildMember, Partials.User],
+    partials: [Partials.GuildMember, Partials.User, Partials.Message, Partials.Channel],
     makeCache: Options.cacheWithLimits({
       ...Options.DefaultMakeCacheSettings,
       MessageManager: 50,

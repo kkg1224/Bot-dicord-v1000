@@ -3,7 +3,13 @@ import { buildCacheKey, CACHE_TTL, toError, type CacheStore, type Logger } from 
 import type { LogSettings, SettingsRepository } from '@nexus/database';
 
 /** أنواع قنوات السجلات المدعومة. */
-export type LogChannelKind = 'moderation' | 'protection' | 'member';
+export type LogChannelKind =
+  | 'moderation'
+  | 'protection'
+  | 'member'
+  | 'message'
+  | 'server'
+  | 'voice';
 
 /**
  * خدمة السجلات المركزية: ترسل الأحداث إلى القنوات المُعدّة في كل خادم،
@@ -21,6 +27,9 @@ export class AuditLogService {
   /** إرسال رسالة سجلّ إلى القناة المخصّصة للنوع المطلوب. */
   public async dispatch(guild: Guild, kind: LogChannelKind, embed: EmbedBuilder): Promise<void> {
     const settings = await this.getSettings(guild.id);
+    if (!AuditLogService.isKindEnabled(settings, kind)) {
+      return;
+    }
     const channelId = AuditLogService.resolveChannelId(settings, kind);
     if (channelId === null) {
       return;
@@ -37,6 +46,11 @@ export class AuditLogService {
         'تعذّر إرسال رسالة السجلّ إلى القناة المحدّدة',
       );
     }
+  }
+
+  /** قراءة إعدادات السجلات من الكاش (تُستخدم لفحص وضع «بلا محتوى»). */
+  public async resolveSettings(guildId: string): Promise<LogSettings> {
+    return this.getSettings(guildId);
   }
 
   /** إبطال كاش إعدادات السجلات بعد تعديلها. */
@@ -60,6 +74,29 @@ export class AuditLogService {
         return settings.protectionChannelId;
       case 'member':
         return settings.memberChannelId;
+      case 'message':
+        return settings.messageChannelId ?? settings.memberChannelId;
+      case 'server':
+        return settings.serverChannelId ?? settings.memberChannelId;
+      case 'voice':
+        return settings.voiceChannelId ?? settings.memberChannelId;
+    }
+  }
+
+  /** هل نوع الحدث مُفعّل في إعدادات الخادم؟ */
+  private static isKindEnabled(settings: LogSettings, kind: LogChannelKind): boolean {
+    switch (kind) {
+      case 'moderation':
+      case 'protection':
+        return true;
+      case 'member':
+        return settings.logMemberEvents;
+      case 'message':
+        return settings.logMessageEvents;
+      case 'server':
+        return settings.logServerEvents;
+      case 'voice':
+        return settings.logVoiceEvents;
     }
   }
 }

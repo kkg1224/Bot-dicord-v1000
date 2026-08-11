@@ -3,7 +3,17 @@ import type { LogSettings, PrismaClient, StaffRoleKey, StaffRoleMapping } from '
 export type LogSettingsUpdate = Partial<
   Pick<
     LogSettings,
-    'moderationChannelId' | 'protectionChannelId' | 'memberChannelId' | 'contentFreeMode'
+    | 'moderationChannelId'
+    | 'protectionChannelId'
+    | 'memberChannelId'
+    | 'messageChannelId'
+    | 'serverChannelId'
+    | 'voiceChannelId'
+    | 'logMessageEvents'
+    | 'logMemberEvents'
+    | 'logServerEvents'
+    | 'logVoiceEvents'
+    | 'contentFreeMode'
   >
 >;
 
