@@ -7,11 +7,11 @@
 
 | المسار              | الوصف                                                       |
 | ------------------- | ----------------------------------------------------------- |
-| `packages/config`   | قراءة متغيّرات البيئة والتحقق منها عبر Zod                   |
+| `packages/config`   | قراءة متغيّرات البيئة والتحقق منها عبر Zod                  |
 | `packages/core`     | الأخطاء، السجلات، الكاش، الترجمة، الصلاحيات، حدود الاستدعاء |
-| `packages/database` | مخطط Prisma والمستودعات (Repositories)                       |
-| `apps/bot`          | بوت ديسكورد (Discord.js v14) بأوامر وأحداث معيارية           |
-| `apps/dashboard`    | لوحة التحكم (Next.js App Router + Server Components)         |
+| `packages/database` | مخطط Prisma والمستودعات (Repositories)                      |
+| `apps/bot`          | بوت ديسكورد (Discord.js v14) بأوامر وأحداث معيارية          |
+| `apps/dashboard`    | لوحة التحكم (Next.js App Router + Server Components)        |
 
 ## الميزات المنجزة
 
